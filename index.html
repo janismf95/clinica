@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diario Salute - Paziente</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f7f4; display: flex; justify-content: center; padding: 20px; margin: 0; }
+        .card { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); width: 100%; max-width: 400px; }
+        h2 { color: #2c3e50; text-align: center; margin-bottom: 25px; }
+        .label-group { font-size: 13px; font-weight: bold; color: #7f8c8d; margin-top: 15px; display: block; text-transform: uppercase; }
+        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #dcdfe6; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        button { width: 100%; padding: 14px; background: #27ae60; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.3s; margin-top: 10px; }
+        .btn-reg { background: #3498db; }
+        .logout-btn { background: transparent; color: #e74c3c; width: auto; padding: 5px; margin: 0; font-size: 12px; text-decoration: underline; cursor: pointer; float: right; border: none; }
+        .switch-auth { font-size: 13px; color: #7f8c8d; cursor: pointer; text-align: center; display: block; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div id="auth-section">
+        <h2 id="auth-title">Accesso Paziente</h2>
+        
+        <div id="reg-fields" style="display:none">
+            <input type="text" id="nome" placeholder="Nome">
+            <input type="text" id="cognome" placeholder="Cognome">
+        </div>
+        
+        <input type="email" id="email" placeholder="Email">
+        <input type="password" id="pass" placeholder="Password">
+        
+        <button id="btn-login" onclick="handleAuth('login')">ACCEDI</button>
+        <button id="btn-reg" class="btn-reg" onclick="handleAuth('reg')" style="display:none">REGISTRATI</button>
+        
+        <span class="switch-auth" id="toggle-auth" onclick="toggleAuthMode()">Non hai un account? Registrati qui</span>
+    </div>
+
+    <div id="data-section" style="display:none">
+        <button class="logout-btn" onclick="handleLogout()">Esci</button>
+        <h2 id="welcome-msg" style="text-align: left; font-size: 18px; color: #27ae60;">Caricamento profilo...</h2>
+        
+        <span class="label-group">Pressione Arteriosa</span>
+        <div style="display:flex; gap:10px;">
+            <input type="number" id="sys" placeholder="Sistolica">
+            <input type="number" id="dia" placeholder="Diastolica">
+        </div>
+
+        <span class="label-group">Battito (BPM)</span>
+        <input type="number" id="bpm" placeholder="BPM">
+
+        <span class="label-group">Glicemia (mg/dL)</span>
+        <input type="number" id="glu" placeholder="Valore glicemico">
+
+        <button onclick="sendData()">INVIA DATI AL MEDICO</button>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getDatabase, ref, push, set, get } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyAtbMN_N41alyj_Mc_L_Uhcrj1fPI_mJx4",
+        authDomain: "clinica-6fcff.firebaseapp.com",
+        databaseURL: "https://clinica-6fcff-default-rtdb.europe-west1.firebasedatabase.app/",
+        projectId: "clinica-6fcff",
+        storageBucket: "clinica-6fcff.appspot.com",
+        appId: "1:122125156174:web:0cd99f0a5105d15155281f"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    let isLoginMode = true;
+    let nomePazienteCompleto = "";
+
+    // Cambia tra Login e Registrazione
+    window.toggleAuthMode = () => {
+        isLoginMode = !isLoginMode;
+        document.getElementById('auth-title').innerText = isLoginMode ? "Accesso Paziente" : "Registrazione Paziente";
+        document.getElementById('reg-fields').style.display = isLoginMode ? "none" : "block";
+        document.getElementById('btn-login').style.display = isLoginMode ? "block" : "none";
+        document.getElementById('btn-reg').style.display = isLoginMode ? "none" : "block";
+        document.getElementById('toggle-auth').innerText = isLoginMode ? "Non hai un account? Registrati qui" : "Hai già un account? Accedi";
+    };
+
+    // Gestisce Login e Registrazione
+    window.handleAuth = (mode) => {
+        const email = document.getElementById('email').value;
+        const pass = document.getElementById('pass').value;
+        
+        if (mode === 'reg') {
+            const nome = document.getElementById('nome').value;
+            const cognome = document.getElementById('cognome').value;
+            if(!nome || !cognome) return alert("Inserisci nome e cognome");
+            
+            createUserWithEmailAndPassword(auth, email, pass).then((userCredential) => {
+                set(ref(db, 'anagrafica/' + userCredential.user.uid), { nome, cognome });
+                alert("Registrazione completata!");
+            }).catch(err => alert("Errore: " + err.message));
+        } else {
+            signInWithEmailAndPassword(auth, email, pass).catch(err => alert("Errore: " + err.message));
+        }
+    };
+
+    window.handleLogout = () => signOut(auth);
+
+    // Monitora lo stato dell'utente
+    onAuthStateChanged(auth, (user) => {
+        const authSec = document.getElementById('auth-section');
+        const dataSec = document.getElementById('data-section');
+        if(user) {
+            get(ref(db, 'anagrafica/' + user.uid)).then(snap => {
+                const info = snap.val();
+                nomePazienteCompleto = info ? info.nome + " " + info.cognome : user.email;
+                document.getElementById('welcome-msg').innerText = "👤 " + nomePazienteCompleto;
+                authSec.style.display = 'none';
+                dataSec.style.display = 'block';
+            });
+        } else {
+            authSec.style.display = 'block';
+            dataSec.style.display = 'none';
+        }
+    });
+
+    // Invia i dati al database
+    window.sendData = () => {
+        const sys = document.getElementById('sys').value;
+        const dia = document.getElementById('dia').value;
+        const bpm = document.getElementById('bpm').value;
+        const glu = document.getElementById('glu').value;
+
+        if(!sys || !bpm) return alert("Inserisci almeno Pressione e BPM");
+
+        const data = {
+            dataOra: new Date().toLocaleString('it-IT'),
+            pressione: sys + "/" + dia,
+            bpm: bpm,
+            glicemia: glu || "N/A",
+            paziente: nomePazienteCompleto // Importante per il dottore
+        };
+
+        push(ref(db, 'salute_pazienti/' + auth.currentUser.uid), data).then(() => {
+            alert("Dati inviati correttamente!");
+            document.querySelectorAll('input[type="number"]').forEach(i => i.value = "");
+        });
+    };
+</script>
+</body>
+</html>
